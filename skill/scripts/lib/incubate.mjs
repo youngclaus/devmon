@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { P } from './paths.mjs';
 import { loadState, saveState, readJSON, writeJSON } from './store.mjs';
 import { resolvePendingTints } from './surface.mjs';
+import { adopt } from './files.mjs';
 
 export const HATCH = 30, GAP = 5, SLEEP = 2;
 const minuteOf = (t) => Math.floor(Date.parse(t) / 60000);
@@ -34,6 +35,22 @@ export function matches(space, e) {
   if (space.type === 'app') return e.src === 'app' && `app:${e.app}` === space.key;
   return false;
 }
+// Active minutes per day for a devmon that counts everything, straight from the log. Same rules as update() below.
+export function minutesByDay(events, from) {
+  const out = {}, gaps = []; let last = null, ended = false, tick = null;
+  for (const e of events) {
+    const m = minuteOf(e.t); if (Number.isNaN(m)) continue;
+    if (e.src === 'agent') { if (tick !== null && m - tick > SLEEP) gaps.push([tick, m]); tick = Math.max(tick ?? m, m); continue; }
+    if (e.t < from) continue;
+    if (last !== null && m <= last) { if (endsSession(e)) ended = true; continue; }
+    const near = last !== null && !ended && m - last <= GAP && !gaps.some(([x, y]) => x < m && y > last), day = localDay(e.t);
+    out[day] = (out[day] || 0) + (near ? m - last : 1); last = m; ended = endsSession(e);
+  }
+  return { daily: out, last, ended };
+}
+const blank = () => ({ file: null, offset: 0, lastTick: null, blocked: [], falseTicks: [], claudeSeen: false, trackers: {} });
+// Puts devmons that came as files into the state (files.mjs), with their minutes so far. Call it inside the lock, then save.
+export function adoptFiles(s) { const ck = readJSON(P.incubator, null) ?? blank(), n = adopt(s, ck); if (n) writeJSON(P.incubator, ck); return n; }
 const endsSession = (e) => e.src === 'claude-code' && e.kind === 'SessionEnd';
 
 // One writer at a time: the agent and the CLI can run together.
@@ -75,7 +92,7 @@ export function update() {
   return withLock(() => {
     const s = loadState();
     if (!s) return null;
-    const ck = readJSON(P.incubator, { file: null, offset: 0, lastTick: null, blocked: [], falseTicks: [], claudeSeen: false, trackers: {} });
+    const ck = readJSON(P.incubator, blank());
     const events = newEvents(ck);
     const hatched = [];
     for (const e of events) {
@@ -113,8 +130,8 @@ export function update() {
     for (const e of events) latest = Math.max(latest, minuteOf(e.t) || 0);
     ck.blocked = ck.blocked.filter(([, y]) => y >= latest - 2 * GAP); // older entries can't affect a 5-minute gap
     ck.falseTicks = ck.falseTicks.filter((f) => f >= latest - 2 * GAP);
-    const tinted = resolvePendingTints(s);
-    if (events.length || tinted) saveState(s);
+    const tinted = resolvePendingTints(s), added = adopt(s, ck);
+    if (events.length || tinted || added) saveState(s);
     writeJSON(P.incubator, ck);
     return { state: s, hatched };
   });

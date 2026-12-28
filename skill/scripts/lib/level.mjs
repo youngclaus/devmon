@@ -6,7 +6,10 @@ import { P } from './paths.mjs';
 import { matches, inside, localDay, HATCH, withLock } from './incubate.mjs';
 import { loadState, saveState } from './store.mjs';
 import { queueOffers } from './design.mjs';
+import { grow } from './files.mjs';
 
+// The starter, and any other devmon that covers everything (a second one added from a file).
+const isBroad = (d) => d.kind === 'starter' || d.space.type === 'broad';
 export const DAILY_CAP = 300;
 export const EVOLVE_AT = [25, 50, 75, 100];             // Lv.25, 50, 75 and 100: stages 2 to 5
 export const stageForLevel = (level) => 1 + EVOLVE_AT.filter((l) => level >= l).length;
@@ -70,7 +73,7 @@ function sourcesByDay(d, events, eff, { from, until = '9999' }) {
       if (into.length) { const ms = Date.parse(e.t); for (const x of into) lastIn[x] = ms; }
     }
     if (e.kind === 'devserver') {
-      const ours = d.kind === 'starter' || (d.space.type === 'repo' && inside(e.repo, d.space.root));
+      const ours = isBroad(d) || (d.space.type === 'repo' && inside(e.repo, d.space.root));
       const recent = lastIn[e.repo] !== undefined && Date.parse(e.t) - lastIn[e.repo] <= 10 * 60000;
       if (ours && recent) r(e.t).uptime += 1;
       continue;
@@ -82,7 +85,7 @@ function sourcesByDay(d, events, eff, { from, until = '9999' }) {
     if (e.src === 'git') r(e.t).commits += 1;
     if (e.src === 'folder') { r(e.t).words += e.wordsAdded || 0; if (e.kind === 'create' || e.linksAdded > 0) r(e.t).checkpoints += 1; }
   }
-  const broad = d.kind === 'starter'; // the starter never earns from scoped metrics, only time, rhythm, breadth, uptime
+  const broad = isBroad(d); // the starter never earns from scoped metrics, only time, rhythm, breadth, uptime
   for (const [day, x] of Object.entries(raw)) {
     const t = `${day}T12:00:00`;
     if (broad) { add(t, 'uptime', x.uptime / RATES.uptimePer); continue; }
@@ -115,13 +118,14 @@ export function computeDevmon(d, events, eff, milestones = []) {
   // 1. Lv.1 budget: 20 points, 2 per stat guaranteed, 12 split by how incubation was spent.
   const inc = Object.values(sourcesByDay(d, events, eff, { from: d.createdAt, until: hatchAt })).reduce((acc, b) => { for (const [k, v] of Object.entries(b)) acc[k] = (acc[k] || 0) + v; return acc; }, {});
   inc.minutes = HATCH; // every egg spent 30 active minutes
-  const hatchSplit = allocate(12, statWeights(inc));
+  const hatchSplit = allocate(12, d.start ?? statWeights(inc));
   const stats = Object.fromEntries(STATS.map((s) => [s, 2 + hatchSplit[s]]));
   const statFrom = Object.fromEntries(STATS.map((s) => [s, { hatch: 2 + hatchSplit[s], levels: 0, evolution: 0, sources: {} }]));
 
   // 2. XP per day after hatching: minutes past 30 (incubator), the event sources, active-day streaks, milestones.
   const days = sourcesByDay(d, events, eff, { from: hatchAt });
-  let skip = HATCH; const minuteDays = Object.keys(d.daily || {}).sort();
+  let skip = d.file ? 0 : HATCH; // one from a file had no egg
+  const minuteDays = Object.keys(d.daily || {}).sort();
   for (const day of minuteDays) { const m = d.daily[day], use = Math.max(0, m - skip); skip = Math.max(0, skip - m); if (use) (days[day] ??= {}).minutes = use * RATES.minute; }
   let streak = 0, prev = null;
   for (const day of minuteDays) {
@@ -129,11 +133,12 @@ export function computeDevmon(d, events, eff, milestones = []) {
     streak = prev && (Date.parse(day) - Date.parse(prev)) / 86400000 === 1 ? streak + 1 : 1; prev = day;
     if (day >= localDay(hatchAt)) (days[day] ??= {}).activeDay = RATES.activeDay * (1 + (RATES.streakMax - 1) * Math.min(streak - 1, 6) / 6);
   }
-  if (d.kind === 'starter') {
+  if (isBroad(d)) {
     for (const m of milestones) if (m.t >= hatchAt) { const b = (days[localDay(m.t)] ??= {}); b.milestones = (b.milestones || 0) + RATES.milestone[m.kind]; }
     const spaces = {}; // breadth: distinct spaces active per day
     for (const e of events) if (e.t >= hatchAt && e.src !== 'agent') { const k = e.repo || e.root || e.cwd || e.app; if (k) (spaces[localDay(e.t)] ??= new Set()).add(k); }
-    for (const [day, set] of Object.entries(spaces)) if (set.size > 1) (days[day] ??= {}).breadth = Math.min(RATES.breadthMax, (set.size - 1) * RATES.breadthPerSpace);
+    for (const [day, v] of Object.entries(d.breadth || {})) (days[day] ??= {}).breadth = v; // from before the skill was set up
+    for (const [day, set] of Object.entries(spaces)) if (set.size > 1) { const b = (days[day] ??= {}); b.breadth = Math.max(b.breadth || 0, Math.min(RATES.breadthMax, (set.size - 1) * RATES.breadthPerSpace)); }
   }
 
   // 3. Walk the days: apply the daily cap, level up, and split each level's 4 bonus points by its XP sources.
@@ -171,13 +176,13 @@ export function computeDevmon(d, events, eff, milestones = []) {
 // Every hatched devmon. The starter goes last: its milestones come from the others.
 export function computeAll(state, events = readEvents()) {
   const eff = efficiencyByDay(events), out = {}, milestones = [];
-  for (const d of state.devmons.filter((x) => x.kind !== 'starter')) {
+  for (const d of state.devmons.filter((x) => !isBroad(x))) {
     milestones.push({ t: d.createdAt, kind: 'egg' });
     if (d.status === 'hatched') milestones.push({ t: d.hatch?.at || d.hatchedAt, kind: 'hatch' });
     const r = computeDevmon(d, events, eff);
     if (r) { out[d.id] = r; for (const u of r.levelUps) { milestones.push({ t: `${u.day}T12:00:00`, kind: 'level' }); if (EVOLVE_AT.includes(u.level)) milestones.push({ t: `${u.day}T12:00:00`, kind: 'evolution' }); } }
   }
-  for (const d of state.devmons.filter((x) => x.kind === 'starter')) { const r = computeDevmon(d, events, eff, milestones); if (r) out[d.id] = r; }
+  for (const d of state.devmons.filter(isBroad)) { const r = computeDevmon(d, events, eff, milestones); if (r) out[d.id] = r; }
   return out;
 }
 
@@ -202,6 +207,7 @@ export function refreshLevels() {
     let changed = applyLevels(s, results);
     for (const d of s.devmons) {
       if (d.status !== 'hatched' || !d.creature || d.evolving) continue;
+      while (d.ready && stageForLevel(d.level || 1) > d.stage && grow(d)) changed = true; // its forms came with it, so nothing needs drawing
       if (stageForLevel(d.level || 1) > (d.stage || 1)) { d.evolving = { to: (d.stage || 1) + 1, since: new Date().toISOString() }; changed = true; }
     }
     for (const d of s.devmons) if (queueOffers(d)) changed = true;

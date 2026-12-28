@@ -24,6 +24,7 @@
 // Add --color for ANSI colour (default: colour only when writing to a terminal).
 // Run by a person in a terminal (the `devmon` command), commands that change things ask first ([y/N], numbered
 // menus) instead of needing --plan/--apply; --yes accepts. Claude Code always passes --plan/--apply and asks itself.
+import { waiting, restart } from './lib/files.mjs';
 import { execFileSync } from 'node:child_process';
 import { createInterface } from 'node:readline/promises';
 import { existsSync, rmSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -33,7 +34,7 @@ import { loadState, saveState, newState, addEgg, activeDevmon, displayName, need
 import { eggCard, card, xpBar, statLine } from './lib/look.mjs';
 import * as inst from './lib/install.mjs';
 import * as spaces from './lib/spaces.mjs';
-import { update, withLock, HATCH } from './lib/incubate.mjs';
+import { update, withLock, HATCH, adoptFiles } from './lib/incubate.mjs';
 import { refreshLevels, computeAll, STATS, SOURCE_LABEL } from './lib/level.mjs';
 import { describeMove } from './lib/moves.mjs';
 import { captureTint, SURFACE_LABEL } from './lib/surface.mjs';
@@ -174,7 +175,7 @@ const commands = {
       out('devmon setup will make these changes:');
       inst.plan().forEach((x, i) => out(`  ${i + 1}. ${x}`));
       out(s?.devmons.length ? `  ${inst.plan().length + 1}. Keep your existing devmons (${s.devmons.length}); no new starter egg`
-                            : `  ${inst.plan().length + 1}. Create your starter egg (Egg 0)`);
+                            : `  ${inst.plan().length + 1}. ${waiting(s).length ? `Make ${waiting(s)[0]} your starter (it came from a file, so there's no egg)` : 'Create your starter egg (Egg 0)'}`);
       return;
     }
     if (!flag('--apply')) fail('Use setup --plan first, then setup --apply --username <u> --source auto|manual.');
@@ -189,6 +190,7 @@ const commands = {
       s = loadState();
       if (!s) s = newState(username, source);
       else if (s.username.toLowerCase() !== username.toLowerCase()) results.push(['warn', `Kept existing username ${s.username} (your devmons' looks are tied to it)`]);
+      adoptFiles(s);
       if (!s.devmons.length) created = addEgg(s, 'starter', { type: 'broad', key: 'starter', label: 'Starter' });
       saveState(s);
       return true;
@@ -455,7 +457,8 @@ const commands = {
       out('devmon reset will:');
       out(`  1. Delete your ${s.devmons.length} devmon(s) and eggs: ${s.devmons.map(displayName).join(', ')}`);
       out('  2. Delete the activity history, egg progress and creature design logs');
-      out('  3. Create a fresh starter egg (Egg 0) that looks nothing like the old one');
+      const f = s.devmons.filter((d) => d.file), egg = s.devmons.some((d) => d.kind === 'starter' && !d.file) || !f.length;
+      out(`  3. ${[egg && 'Create a fresh starter egg (Egg 0) that looks nothing like the old one', f.length && `Start ${f.map((d) => d.name).join(' and ')} again at Lv.1 (from a file, so it keeps its look)`].filter(Boolean).join('. ')}`);
       out(`Keeps: hooks, background agent, editor extension, status line, GitHub token, and @${s.username}.`);
       return;
     }
@@ -463,17 +466,18 @@ const commands = {
     const fresh = locked(() => {
       const st = loadState();
       const next = newState(st.username, st.usernameSource, (st.generation || 0) + 1);
-      addEgg(next, 'starter', { type: 'broad', key: 'starter', label: 'Starter' });
+      if (st.devmons.some((d) => d.kind === 'starter' && !d.file) || !st.devmons.some((d) => d.file)) addEgg(next, 'starter', { type: 'broad', key: 'starter', label: 'Starter' });
       // history and anything keyed to the old devmons; install state, themes and the token stay
       if (existsSync(P.events)) for (const f of readdirSync(P.events)) rmSync(join(P.events, f), { force: true });
       for (const f of [P.incubator, join(P.logs, 'design.log')]) rmSync(f, { force: true });
       rmSync(P.notified, { recursive: true, force: true }); // devmon ids restart at d0, so old notices must go
+      restart(); adoptFiles(next);
       saveState(next);
       return next;
     });
-    out(`✓ Reset done. ${fresh.devmons.length === 1 ? 'Your new starter egg is ready.' : ''}`);
+    out(`✓ Reset done. ${fresh.devmons[0].file ? `${fresh.devmons[0].name} starts again at Lv.1.` : 'Your new starter egg is ready.'}`);
     out();
-    out(eggCard(fresh.devmons[0], color));
+    out((fresh.devmons[0].file ? card : eggCard)(fresh.devmons[0], color));
   },
 
   roster() {
@@ -549,7 +553,7 @@ const commands = {
     if (!s) fail("You don't have a devmon yet. Run /devmon setup to get your starter egg.");
     const d = q ? findDevmon(s, q) : activeDevmon(s);
     if (!d) fail(`No devmon called "${q}". Run /devmon roster to see them.`, 2);
-    const day = (t) => String(t).slice(0, 10), lines = [[d.createdAt, `Egg ${d.eggNumber} created (${spaceName(d)})`]];
+    const day = (t) => String(t).slice(0, 10), lines = [[d.createdAt, d.file ? 'Added from a file' : `Egg ${d.eggNumber} created (${spaceName(d)})`]];
     const change = (c) => (!c ? '' : c.replaced ? ` · ${c.replaced} replaced by ${c.added}` : ` · gained ${c.added}`);
     for (const h of d.history ?? []) {
       if (h.kind === 'designed') lines.push([h.t, `Hatched as a ${h.type}${h.traits?.length ? ` · trait: ${h.traits.join(', ')}` : ''}`]);

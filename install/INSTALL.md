@@ -31,7 +31,7 @@ Not for someone who has the `/devmon` skill. Open the command palette (Cmd+Shift
 
 ## What it does and doesn't do
 
-- Counts active minutes, lines changed and their own commits while the editor is open. It never records code or what they type.
+- Counts active minutes and how many projects they're in while the editor is open, including when Claude Code changes files there. It never records code or what they type.
 - Keeps everything in `~/.devmon`. Once a day it asks GitHub whether there's a newer devmon, and installs it only if they click Update.
 - To pause it: **devmon: Pause or resume** in the command palette. To remove it: `node install.mjs --uninstall`, or `/devmon uninstall` if they have the skill.
 
