@@ -8,6 +8,7 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    if: github.actor == github.repository_owner || github.actor == 'chris-moflo' # the owner's two accounts
     steps:
       - uses: actions/checkout@v6
         with:
