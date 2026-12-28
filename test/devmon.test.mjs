@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, mkdtempSync, existsSync, writeFileSync, copyFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, readdirSync, mkdtempSync, existsSync, rmSync, writeFileSync, copyFileSync, mkdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -85,13 +85,42 @@ test('the art rules reject a flat blob', () => {
   assert.ok(errs.some((e) => e.startsWith('too flat')), errs.join('; '));
 });
 
-test('levels: gaps over 5 minutes and repeated commits do not count, and 300 XP a day is the most', () => {
-  const s = gifts.fresh(0), t = new Date(2026, 0, 5, 10).getTime(), W = { hp: 1, atk: 1, df: 1, spd: 1 };
-  gifts.record(s, { at: t, lines: 10 }); gifts.record(s, { at: t + 240000 }); gifts.record(s, { at: t + 840000 });
-  assert.ok(Math.abs(s.days['2026-01-05'].min - 4) < 1e-9);
-  gifts.record(s, { at: t + 900000, commit: 'a' }); gifts.record(s, { at: t + 900000, commit: 'a' }); assert.equal(s.days['2026-01-05'].commits, 1);
-  const big = gifts.fresh(0); big.days = { '2026-01-05': { min: 900, lines: 9000, commits: 50 } }; const r = gifts.compute(big, W);
-  let xp = r.into; for (let l = 1; l < r.level; l++) xp += gifts.xpToNext(l); assert.ok(Math.abs(xp - 300) <= 1, `${xp}`);
+const W = { hp: 1, atk: 1, df: 1, spd: 1 }, total = (r) => { let xp = r.into; for (let l = 1; l < r.level; l++) xp += gifts.xpToNext(l); return xp; };
+test('levels: gaps over 5 minutes do not count, other projects do, and 300 XP a day is the most', () => {
+  const s = gifts.fresh(0), t = new Date(2026, 0, 5, 10).getTime(), at = (m, space) => gifts.record(s, { at: t + m * 60000, space });
+  at(0, 'a'); at(0, 'a'); at(4, 'a'); at(14, 'a'); at(15, 'b'); assert.equal(s.days['2026-01-05'].min, 7); assert.equal(total(gifts.compute(s, W)), 12); // 7 minutes, and 5 for a second project
+  for (let m = 16; m <= 20; m++) at(m, 'b'); assert.equal(total(gifts.compute(s, W)), 27); // 12 minutes, 5, and 10 for an active day
+  const big = gifts.fresh(0); big.days = { '2026-01-05': { min: 900 } }; assert.ok(Math.abs(total(gifts.compute(big, W)) - 300) <= 1);
+});
+
+test('the first devmon is the starter: a real one, that earns what a starter egg does', () => {
+  const data = temp('starter'), D = (...p) => join(data, ...p), json = (...p) => JSON.parse(readFileSync(D(...p), 'utf8')), add = (n) => gifts.addFile(at('examples', `${n}.devmon.json`), data);
+  add('Drizzlehop'); add('Elephantea'); assert.equal(json('gifts', 'drizzlehop.json').starter, true); assert.equal(json('gifts', 'elephantea.json').starter, false);
+
+  // Three made-up days of activity, next to a starter egg from the same moment. Before that, the editor counted four days itself.
+  const from = new Date(Date.now() - 3 * 86400000); from.setHours(9, 0, 0, 0); const iso = (m) => new Date(+from + m * 60000).toISOString(), events = [], early = [5, 4, 3, 2].map((n) => gifts.dayOf(+from - n * 86400000));
+  for (let m = 0; m < 3 * 1440 - 720; m++) {
+    const h = (m / 60) % 24; events.push({ t: iso(m), src: 'agent', kind: 'tick' });
+    if (h < 3 || (h > 4 && h < 6)) events.push({ t: iso(m), src: 'claude-code', kind: 'PostToolUse', cwd: '/w/a', added: 50 });
+    if (h > 7 && h < 7.4) events.push({ t: iso(m), src: 'git', kind: 'commit', repo: '/w/b' });
+  }
+  const log = D('events', `${iso(0).slice(0, 7)}.jsonl`); mkdirSync(D('events')); writeFileSync(log, events.map((e) => JSON.stringify(e)).join('\n') + '\n');
+  writeFileSync(D('gifts', 'drizzlehop.json'), JSON.stringify({ v: 2, starter: true, startedAt: iso(-5 * 1440), days: Object.fromEntries(early.map((day) => [day, { min: 300, spaces: ['a', 'b'] }])), lastAt: 0, toldLevel: 1 }));
+  writeFileSync(D('gifts', 'active.json'), '{"id":"gift-drizzlehop","over":"d1"}');
+  writeFileSync(D('state.json'), JSON.stringify({ version: 1, username: 'x', createdAt: iso(0), activeId: 'd1', nextEggNumber: 2, devmons: [{ id: 'd1', eggNumber: 1, kind: 'starter', space: { type: 'broad', key: 'starter' }, status: 'egg', minutes: 0, seed: 1, createdAt: iso(0) }] }));
+  const run = () => execFileSync(process.execPath, ['--input-type=module', '-e', "const i=await import('./incubate.mjs'),l=await import('./level.mjs');i.update();l.refreshLevels();"], { cwd: at('skill', 'scripts', 'lib'), env: { ...process.env, DEVMON_HOME: data } });
+  run(); const s = json('state.json'), [egg, d, second] = s.devmons;
+  assert.deepEqual([d.kind, d.space.key, d.name, d.status, s.activeId], ['starter', 'starter', 'Drizzlehop', 'hatched', d.id]); assert.deepEqual([second.kind, second.name], ['scoped', 'Elephantea']);
+  const since = { ...d.daily }; for (const day of early) { assert.equal(since[day], 300); delete since[day]; } assert.deepEqual(since, egg.daily);
+  // evolved on its own art, with nothing for Claude to draw
+  assert.ok(d.level >= 25, `Lv.${d.level}`); assert.equal(d.stage, 2); assert.equal(d.evolving ?? null, null); assert.deepEqual(d.creature.grid, examples.find((c) => c.id === 'drizzlehop').forms[1].grid);
+  // without the skill, the extension reaches the same level from the same days
+  const days = Object.fromEntries(Object.entries(d.daily).map(([day, min]) => [day, { min, spaces: ['a', 'b'] }]));
+  const { level, stage, stats } = gifts.compute({ days }, d.start); assert.deepEqual({ level, stage, stats }, { level: d.level, stage: d.stage, stats: d.stats });
+  run(); assert.deepEqual(json('state.json').devmons.map((x) => [x.minutes, x.xp]), s.devmons.map((x) => [x.minutes, x.xp])); // again adds nothing
+  const cli = (...a) => execFileSync(process.execPath, [at('skill', 'scripts', 'devmon.mjs'), ...a, '--plain'], { env: { ...process.env, DEVMON_HOME: data, PATH: '/nowhere' }, encoding: 'utf8' });
+  assert.match(cli('reset', '--plan'), /fresh starter egg.*Start Drizzlehop and Elephantea again/);
+  assert.match(cli('reset', '--apply'), /Reset done/); const after = json('state.json').devmons; assert.deepEqual(after.map((x) => [x.kind, x.name, x.level ?? null]), [['starter', null, null], ['starter', 'Drizzlehop', 1], ['scoped', 'Elephantea', 1]]);
 });
 
 test('versions compare as numbers', () => {

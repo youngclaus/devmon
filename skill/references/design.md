@@ -103,6 +103,8 @@ every minute and stores level, XP and stats on each devmon. Default rates (tunab
   lines x efficiency (0.5-1.5x: output per token vs the user's 30-day average); tokens 1 per 2,000 (input + output,
   cache reads excluded); commit 5 (max 10/day); active day (10+ min) 10, up to 1.5x on a 7-day streak; battles
   (see Battles). ~300 XP/day cap per devmon (applied proportionally across sources). Levels never go down.
+- Whoever comes first is the starter: Egg 0, or a devmon added from a file (then setup makes no Egg 0). One from a file is a
+  normal entry in state.json, with its five forms ready so evolving needs no design call (`scripts/lib/files.mjs`).
 - The starter earns only from active minutes, dev server uptime, active days, breadth and milestones, never from
   scoped metrics (lines, tokens, commits, words).
 - Token counts are read incrementally from session transcripts (counts only). Tokens per hour also feeds design,

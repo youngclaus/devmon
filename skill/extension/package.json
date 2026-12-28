@@ -3,7 +3,7 @@
   "displayName": "devmon",
   "description": "Your devmons in the sidebar, levelling up as you work. Local only.",
   "publisher": "devmon-local",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "license": "UNLICENSED",
   "private": true,
   "engines": { "vscode": "^1.82.0" },

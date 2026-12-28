@@ -35,7 +35,7 @@ function hero(d) {
   box.append(pic, title);
   const form = shown(d);
   if (form) box.append(el('div', 'kind', form.type));
-  box.append(el('div', 'sub', space(d)));
+  box.append(el('div', 'sub', d.kind === 'starter' && d.from ? `Starter · ${d.from}` : space(d)));
   if (d.status === 'hatching') {
     box.append(el('div', 'sub', 'Hatching…'));
   } else if (egg) {
@@ -218,7 +218,7 @@ function reportTheme() {
 window.addEventListener('message', (e) => {
   if (e.data?.type === 'options') fillMenu(e.data);
   if (e.data?.type === 'created') { if (e.data.ok) { fresh = e.data.id; closeMenu(true); render(); } else openAgain(); }
-  if (e.data?.type === 'state') { state = e.data.state; compact = !!e.data.compact; unfolded = !!e.data.details; canCreate = !!e.data.canCreate; render(); drawMake(canCreate && state?.devmons?.some((d) => !d.gift)); drawTip(canCreate); } });
+  if (e.data?.type === 'state') { state = e.data.state; compact = !!e.data.compact; unfolded = !!e.data.details; canCreate = !!e.data.canCreate; render(); drawMake(canCreate && e.data.ready); drawTip(canCreate); } });
 new MutationObserver(() => { render(); reportTheme(); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 setInterval(render, 30000); // keeps "live" honest between state changes
 vscode.postMessage({ type: 'ready' });

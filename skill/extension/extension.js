@@ -13,7 +13,7 @@ const DATA = process.env.DEVMON_HOME || CFG.dataDir || path.join(os.homedir(), '
 const STATE = path.join(DATA, 'state.json');
 const SURFACES = path.join(DATA, 'surfaces.json');
 const APP = /cursor/i.test(vscode.env.appName || '') ? 'cursor' : 'vscode';
-const gifts = require('./media/gifts.js')(vscode, DATA); // devmons added from a file; everyone else comes from state.json
+const gifts = require('./media/gifts.js')(vscode, DATA, !!CFG.skillDir); // devmons added from a file; everyone else comes from state.json
 const updates = require('./media/update.js')(vscode, DATA, CFG); // new versions from the repo's releases
 // How the panel looks: the order you dragged your devmons into and the compact view. Shared by every editor window.
 const LAYOUT = path.join(DATA, 'panel.json');
@@ -22,7 +22,7 @@ function setLayout(x) { try { fs.mkdirSync(DATA, { recursive: true }); writeJSON
 function allState() {
   const s = gifts.merge(readJSON(STATE)), order = layout().order || [];
   if (!s?.devmons || !order.length) return s;
-  const at = (d) => { const i = order.indexOf(d.id); return i < 0 ? order.length : i; }; // new ones go last
+  const at = (d) => { const i = Math.max(order.indexOf(d.id), order.indexOf(`gift-${d.file}`)); return i < 0 ? order.length : i; }; // new ones go last
   return { ...s, devmons: [...s.devmons].sort((a, b) => at(a) - at(b)) };
 }
 const NAME_RE = /^[\p{L}\p{N}][\p{L}\p{N} '\-]{0,19}$/u;
@@ -208,8 +208,8 @@ function claim(key) { try { fs.mkdirSync(path.join(DATA, 'notified'), { recursiv
 function notifyHatches(s) {
   for (const d of s?.devmons || []) {
     if (d.status === 'hatched' && d.creature && d.name) { // designed and named in the background
-      if (!claim(`${d.id}-met`)) continue;
-      if (d.gift) { vscode.window.showInformationMessage(s.devmons.length > 1 ? `🐣 ${d.name} joined your devmons.` : `🐣 ${d.name} hatched! It levels up while you type, save and commit.`, 'Show').then((b) => b === 'Show' && vscode.commands.executeCommand('devmon.open')); continue; }
+      if (!claim(`${d.file ? `gift-${d.file}` : d.id}-met`)) continue;
+      if (d.gift || d.file) { vscode.window.showInformationMessage(s.devmons.length > 1 ? `🐣 ${d.name} joined your devmons.` : `🐣 ${d.name} hatched! It levels up while you work.`, 'Show').then((b) => b === 'Show' && vscode.commands.executeCommand('devmon.open')); continue; }
       const a = /^[aeiou]/i.test(d.creature.type) ? 'an' : 'a';
       vscode.window.showInformationMessage(`🐣 Egg ${d.eggNumber} hatched! Meet ${d.name}, ${a} ${d.creature.type}.`, 'Show')
         .then((b) => b === 'Show' && vscode.commands.executeCommand('devmon.open'));
@@ -316,7 +316,7 @@ class Panel {
     });
     view.onDidChangeVisibility(() => view.visible && this.post());
   }
-  post() { this.view?.webview.postMessage({ type: 'state', compact: !!layout().compact, details: !!layout().details, canCreate: !!CFG.skillDir, state: allState() }); }
+  post() { this.view?.webview.postMessage({ type: 'state', compact: !!layout().compact, details: !!layout().details, canCreate: !!CFG.skillDir, ready: fs.existsSync(STATE), state: allState() }); }
 }
 
 // Adds a creature someone made or was given: a Name.devmon.json file.
