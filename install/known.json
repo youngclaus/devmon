@@ -1,0 +1,155 @@
+{
+ "README.md": [
+  "73011d9a1e1bcc7c",
+  "d680c599cea39d2f"
+ ],
+ "SKILL.md": [
+  "57baa0e775217a25",
+  "5d12964e54292fd2"
+ ],
+ "extension/extension.js": [
+  "05b1130427dbbf3c",
+  "107293752ebc217a",
+  "78ac1a18f1496e21",
+  "93282deced4a21d2",
+  "c698079ef61e8f93",
+  "d00fb57bdb15c9e8",
+  "89b2140436fe2d2f"
+ ],
+ "extension/media/gifts.js": [
+  "c6bcc4d50dd638bc"
+ ],
+ "extension/media/icon.svg": [
+  "1d07d7bfd622aaae"
+ ],
+ "extension/media/panel.css": [
+  "104a80decd3cdf27",
+  "32e6682197e218c8",
+  "7d93f72dfdba4fd2",
+  "de806cefea69d3ac",
+  "e84cf2de5fea8363"
+ ],
+ "extension/media/panel.js": [
+  "2c3606bd1e19764a",
+  "6f8cd071e8930b95",
+  "74a90cadc8dc90bc",
+  "9f1fb2bcbcd443c4",
+  "ee6f23587699cde6"
+ ],
+ "extension/media/update.js": [
+  "e530235fcb6b8df2"
+ ],
+ "extension/package.json": [
+  "0d457ad10f57ad10",
+  "3be9ffdf23a02a04",
+  "5d64bc440950f101",
+  "b5fae03f01b38512",
+  "bbed900b748744fe",
+  "f224d8c8b1743774",
+  "79fe57ddd48ac4c9"
+ ],
+ "obsidian/main.js": [
+  "03c9f812e267d8eb"
+ ],
+ "obsidian/manifest.json": [
+  "573c39f5e6c59ee9"
+ ],
+ "references/design.md": [
+  "dd09cf23741fd130",
+  "fd735d1884bb75be"
+ ],
+ "scripts/agent.mjs": [
+  "e2f54f20539614b3",
+  "f9427e97864b647a"
+ ],
+ "scripts/design-worker.mjs": [
+  "44b421c7b2d95eff",
+  "964407e8b41a07c6"
+ ],
+ "scripts/devmon.mjs": [
+  "130d4a7d15764d1c",
+  "1e370a9eb447d3ac",
+  "54a6c24c298e71df",
+  "6de851a662cf0c19"
+ ],
+ "scripts/hooks/claude-event.mjs": [
+  "edf439d7362ff222"
+ ],
+ "scripts/hooks/git-event.mjs": [
+  "63bf7387a555937d"
+ ],
+ "scripts/lib/apps.mjs": [
+  "197fb1c39bd1ac41"
+ ],
+ "scripts/lib/art.mjs": [
+  "11976b81de69c853",
+  "d46a9b16ebfed362"
+ ],
+ "scripts/lib/colors.mjs": [
+  "9464dad67cfab7df"
+ ],
+ "scripts/lib/design.mjs": [
+  "4c8a3de9301d330c",
+  "83983e4ceffc573b",
+  "e2554a203b62965c"
+ ],
+ "scripts/lib/grow.mjs": [
+  "c360d4bd809201cf"
+ ],
+ "scripts/lib/ide.mjs": [
+  "d133b3fed3a87f44",
+  "618644997f48e307"
+ ],
+ "scripts/lib/incubate.mjs": [
+  "aadbd0caeb192165",
+  "b335f16c8222a726"
+ ],
+ "scripts/lib/install.mjs": [
+  "217770bfd903004d"
+ ],
+ "scripts/lib/level.mjs": [
+  "3eb0f9ffcb05a6c0",
+  "a5f1492511b6c6ad"
+ ],
+ "scripts/lib/line.mjs": [
+  "0b39ff954ec3c560"
+ ],
+ "scripts/lib/look.mjs": [
+  "a7610f3461520859"
+ ],
+ "scripts/lib/moves.mjs": [
+  "05c3204c9dafdb7e"
+ ],
+ "scripts/lib/obsidian.mjs": [
+  "176484f374353c86"
+ ],
+ "scripts/lib/paths.mjs": [
+  "942795cfd8836dfd"
+ ],
+ "scripts/lib/sensors.mjs": [
+  "b9a1b9175cb5056f",
+  "be0a042ee6c7ebfb"
+ ],
+ "scripts/lib/spaces.mjs": [
+  "a36687ffafc41a13",
+  "bb80119c3659a43f"
+ ],
+ "scripts/lib/store.mjs": [
+  "7b543dc43c19a40d"
+ ],
+ "scripts/lib/style.mjs": [
+  "b2a0ba80a6096e66"
+ ],
+ "scripts/lib/surface.mjs": [
+  "4cb808aef18a6516"
+ ],
+ "scripts/lib/traits.mjs": [
+  "7372c9cd29962dcc"
+ ],
+ "scripts/snapshot.mjs": [
+  "b32e945d9287287b"
+ ],
+ "scripts/statusline.mjs": [
+  "7a62bc7ca8670cde"
+ ]
+}

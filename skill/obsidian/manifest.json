@@ -1,0 +1,9 @@
+{
+  "id": "devmon",
+  "name": "devmon",
+  "version": "0.1.0",
+  "minAppVersion": "1.0.0",
+  "description": "Reports note activity (counts only, never content) to devmon, so this vault's devmon can grow.",
+  "author": "devmon",
+  "isDesktopOnly": true
+}

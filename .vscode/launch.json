@@ -1,0 +1,13 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Run devmon from this repo",
+      "type": "extensionHost",
+      "request": "launch",
+      "args": ["--extensionDevelopmentPath=${workspaceFolder}/dist/extension"],
+      "env": { "DEVMON_HOME": "${workspaceFolder}/.devmon-dev" },
+      "preLaunchTask": "build"
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+name: Checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: node --test
+      - run: node build.mjs
+      - uses: actions/upload-artifact@v6
+        with:
+          name: devmon-build
+          path: |
+            dist/devmon.zip
+            dist/devmon.vsix
+          retention-days: 14

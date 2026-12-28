@@ -1,0 +1,39 @@
+{
+  "name": "devmon",
+  "displayName": "devmon",
+  "description": "Your devmons in the sidebar, levelling up as you work. Local only.",
+  "publisher": "devmon-local",
+  "version": "0.9.0",
+  "license": "UNLICENSED",
+  "private": true,
+  "engines": { "vscode": "^1.82.0" },
+  "categories": ["Other"],
+  "main": "./extension.js",
+  "activationEvents": ["onStartupFinished"],
+  "extensionKind": ["ui"],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [{ "id": "devmon", "title": "devmon", "icon": "media/icon.svg" }]
+    },
+    "views": {
+      "devmon": [{ "type": "webview", "id": "devmon.panel", "name": "devmon" }]
+    },
+    "commands": [
+      { "command": "devmon.open", "title": "devmon: Show" },
+      { "command": "devmon.pick", "title": "devmon: Switch devmon" },
+      { "command": "devmon.name", "title": "devmon: Name a hatched devmon" },
+      { "command": "devmon.add", "title": "devmon: Add a devmon from a file" },
+      { "command": "devmon.pause", "title": "devmon: Pause or resume" },
+      { "command": "devmon.update", "title": "devmon: Check for updates" },
+      { "command": "devmon.compact", "title": "devmon: Compact view", "icon": "$(collapse-all)" },
+      { "command": "devmon.detailed", "title": "devmon: Detailed view", "icon": "$(expand-all)" }
+    ],
+    "menus": {
+      "view/title": [
+        { "command": "devmon.compact", "when": "view == devmon.panel && !devmon.isCompact", "group": "navigation" },
+        { "command": "devmon.add", "when": "view == devmon.panel", "group": "1_add" },
+        { "command": "devmon.detailed", "when": "view == devmon.panel && devmon.isCompact", "group": "navigation" }
+      ]
+    }
+  }
+}

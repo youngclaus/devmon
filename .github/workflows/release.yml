@@ -1,0 +1,27 @@
+name: Release
+# A tag like v0.9.0 on main becomes a release, and everyone is offered it as an update.
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Only release what's on main
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: node --test
+      - run: node build.mjs --version "${GITHUB_REF_NAME#v}" --repo "$GITHUB_REPOSITORY"
+      - name: Attach the files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --generate-notes
+          gh release upload "$GITHUB_REF_NAME" dist/devmon.zip dist/devmon.vsix --clobber
